@@ -1,0 +1,16 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LibraryManagementPlatform.API", "LibraryManagementPlatform.API\LibraryManagementPlatform.API.csproj", "{9779D7E1-9ED4-4323-8871-21EFAD1AF19A}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{9779D7E1-9ED4-4323-8871-21EFAD1AF19A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9779D7E1-9ED4-4323-8871-21EFAD1AF19A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9779D7E1-9ED4-4323-8871-21EFAD1AF19A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9779D7E1-9ED4-4323-8871-21EFAD1AF19A}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
