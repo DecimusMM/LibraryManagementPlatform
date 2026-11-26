@@ -1,140 +1,116 @@
+using FluentValidation;
 using LibraryManagementPlatform.API.DTOs.Requests;
 using LibraryManagementPlatform.API.DTOs.Responses;
+using LibraryManagementPlatform.API.Extensions;
+using LibraryManagementPlatform.API.Filters;
 using LibraryManagementPlatform.API.Infrastructure;
-using LibraryManagementPlatform.API.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using LibraryManagementPlatform.API.Mapping;
 
 namespace LibraryManagementPlatform.API.Controllers;
 
-[Route("api/[controller]")]
+[ServiceFilter(typeof(LogActionFilter))]
 [ApiController]
-public class AuthorsController(LibraryDbContext context) : ControllerBase
+[Route("api/[controller]")]
+public class AuthorsController(LibraryDbContext context,
+    AuthorMapper mapper) : ControllerBase
 {
     [HttpGet]
-    [ProducesResponseType(typeof(List<GetAuthor>), 200)]
-    public async Task<ActionResult<List<GetAuthor>>> GetAll()
+    [ProducesResponseType(typeof(List<AuthorResponse>), 200)]
+    public async Task<ActionResult<List<AuthorResponse>>> GetAll()
     {
-        var response = await context.Authors
-            .Select(x => new GetAuthor
-            {
-                Id = x.Id,
-                FirstName = x.FirstName,
-                LastName = x.LastName,
-                YearOfBirth = x.YearOfBirth
-            })
-            .ToListAsync();
+        var authors = await context.Authors.AsNoTracking()
+            .ToListAsync(); 
+        
+        var response = authors
+            .Select(mapper.ToAuthorResponse)
+            .ToList();
+        
         return Ok(response);
     }
     
-    [HttpGet("{id:int}")]
-    [ProducesResponseType(typeof(GetAuthor), 200)]
+    [HttpGet("{id:Guid}")]
+    [ProducesResponseType(typeof(DetailedAuthorResponse), 200)]
     [ProducesResponseType(typeof(ProblemDetails), 404)]
-    public async Task<ActionResult<GetAuthor>> GetById(int id)
+    public async Task<ActionResult<DetailedAuthorResponse>> GetById(Guid id)
     {
-        var response = await context.Authors
-            .Where(x => x.Id == id)
-            .Select(x => new GetAuthor
-            {
-                Id = x.Id,
-                FirstName = x.FirstName,
-                LastName = x.LastName,
-                YearOfBirth = x.YearOfBirth
-            })
-            .FirstOrDefaultAsync();
-        if (response == null)
-        {
-            return Problem(
+        var author = await context.Authors
+            .AsNoTracking()
+            .Include(author => author.Books) //Including data from a junction table
+            .FirstOrDefaultAsync(author=> author.Id == id);
+        
+        if (author == null) return Problem(
                 detail: $"An author with Id {id} has not been found!",
-                statusCode: 404);
-        }
-        return Ok(response);
+                statusCode: 404
+        );
+        
+        return Ok(mapper.ToDetailedAuthorResponse(author));
     }
     
     [HttpPost]
-    [ProducesResponseType(typeof(GetAuthor), 201)]
+    [ProducesResponseType(typeof(DetailedAuthorResponse), 201)]
     [ProducesResponseType(typeof(ProblemDetails), 400)]
-    public async Task<ActionResult<GetAuthor>> Create(CreateAuthor a)
+    public async Task<ActionResult<DetailedAuthorResponse>> Create(CreateAuthorRequest request)
     {
-        if (string.IsNullOrWhiteSpace(a.FirstName) || string.IsNullOrWhiteSpace(a.LastName))
-        {
-            return Problem(
-                detail: "Author's name cannot be empty!",
-                statusCode: 400);
-        }
-
-        var newAuthor = new Author
-        {
-            FirstName = a.FirstName,
-            LastName = a.LastName,
-            YearOfBirth = a.YearOfBirth
-        };
+        var author = mapper.ToEntity(request);
         
-        context.Authors.Add(newAuthor);
+        context.Authors.Add(author);
         await context.SaveChangesAsync();
 
-        var response = MapToGetAuthor(newAuthor);
+        var response = mapper.ToDetailedAuthorResponse(author);
 
         return CreatedAtAction(nameof(GetById),
-            new { id = newAuthor.Id },
+            new { id = author.Id },
             response
         );
     }
 
-    [HttpPut("{id:int}")]
-    [ProducesResponseType(typeof(GetAuthor), 200)]
+    [HttpPut("{id:Guid}")]
+    [ProducesResponseType(typeof(DetailedAuthorResponse), 200)]
     [ProducesResponseType(typeof(ProblemDetails), 404)]
     [ProducesResponseType(typeof(ProblemDetails), 400)]
-    public async Task<ActionResult<GetAuthor>> Update(int id, UpdateAuthor a)
+    public async Task<ActionResult<DetailedAuthorResponse>> Update(Guid id, UpdateAuthorRequest request)
     {
-        if (string.IsNullOrWhiteSpace(a.FirstName) || string.IsNullOrWhiteSpace(a.LastName))
-        {
-            return Problem(
-                detail: "Author's name cannot be empty!",
-                statusCode: 400);
-        }
-
-        var existingAuthor = await context.Authors.FindAsync(id);
-        if (existingAuthor == null)
-        {
-            return Problem(
-                detail: $"An author with Id {id} has not been found!",
-                statusCode: 404);
-        }
-
-        existingAuthor.FirstName = a.FirstName;
-        existingAuthor.LastName = a.LastName;
-        existingAuthor.YearOfBirth = a.YearOfBirth;
+        var author = await context.Authors
+            .Include(author => author.Books)
+            .FirstOrDefaultAsync(author => author.Id == id);
+        
+        if (author == null) return Problem(
+            detail: $"An author with Id {id} has not been found!",
+            statusCode: 404
+        );
+        
+        mapper.UpdateEntity(request, author);
 
         await context.SaveChangesAsync();
         
-        return Ok(MapToGetAuthor(existingAuthor));
+        return Ok(mapper.ToDetailedAuthorResponse(author));
     }
     
-    [HttpDelete("{id:int}")]
+    [HttpDelete("{id:Guid}")]
     [ProducesResponseType(204)]
     [ProducesResponseType(typeof(ProblemDetails), 404)]
-    public async Task<ActionResult> Delete(int id)
+    [ProducesResponseType(typeof(ProblemDetails), 409)]
+    public async Task<ActionResult> Delete(Guid id)
     {
-        var existingAuthor = await context.Authors.FindAsync(id);
-        if (existingAuthor == null)
-        {
-            return Problem(
-                detail: $"An author with Id {id} has not been found!",
-                statusCode: 404);
-        }
-
-        context.Authors.Remove(existingAuthor);
+        var author = await context.Authors
+            .Include(author => author.Books)
+            .FirstOrDefaultAsync(author => author.Id == id);
+        
+        if (author == null) return Problem(
+            detail: $"An author with Id {id} has not been found.",
+            statusCode: 404
+        );
+        
+        if (author.Books.Count != 0) return Problem(
+            detail: $"An author with Id {id} has books assigned. Please remove or reassign them.",
+            statusCode: StatusCodes.Status409Conflict
+        );
+        
+        context.Authors.Remove(author);
         await context.SaveChangesAsync();
         
         return NoContent();
     }
-
-    private static GetAuthor MapToGetAuthor(Author author) => new()
-    {
-        Id = author.Id,
-        FirstName = author.FirstName,
-        LastName = author.LastName,
-        YearOfBirth = author.YearOfBirth
-    };//Remove if better reduce is found 
 }

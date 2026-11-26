@@ -1,10 +1,9 @@
 ﻿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
-using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
-namespace LibraryManagementPlatform.API.Infrastructure.Migrations
+namespace LibraryManagementPlatform.API.Infrastructure.Migrattions
 {
     /// <inheritdoc />
     public partial class InitialCreate : Migration
@@ -16,8 +15,7 @@ namespace LibraryManagementPlatform.API.Infrastructure.Migrations
                 name: "Authors",
                 columns: table => new
                 {
-                    Id = table.Column<int>(type: "integer", nullable: false)
-                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
                     FirstName = table.Column<string>(type: "text", nullable: false),
                     LastName = table.Column<string>(type: "text", nullable: false),
                     YearOfBirth = table.Column<int>(type: "integer", nullable: true)

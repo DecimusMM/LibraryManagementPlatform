@@ -1,6 +1,6 @@
 namespace LibraryManagementPlatform.API.DTOs.Requests;
 
-public record UpdateCategory
+public record UpdateCategoryRequest
 {
     public required string Name { get; init; }
 }
