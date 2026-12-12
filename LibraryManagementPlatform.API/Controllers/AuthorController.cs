@@ -1,4 +1,5 @@
 using FluentValidation;
+using LibraryManagementPlatform.API.DTOs.RequestParameters;
 using LibraryManagementPlatform.API.DTOs.Requests;
 using LibraryManagementPlatform.API.DTOs.Responses;
 using LibraryManagementPlatform.API.Extensions;
@@ -18,14 +19,24 @@ public class AuthorsController(LibraryDbContext context,
 {
     [HttpGet]
     [ProducesResponseType(typeof(List<AuthorResponse>), 200)]
-    public async Task<ActionResult<List<AuthorResponse>>> GetAll()
+    public async Task<ActionResult<List<AuthorResponse>>> GetAll(
+        [FromQuery] PaginationParameters pagination)
     {
+        var totalCount = await context.Authors.CountAsync();
+        var totalPages = (int)Math.Ceiling((double)totalCount/pagination.PageSize);
+        
         var authors = await context.Authors.AsNoTracking()
+            .OrderBy(author => author.Id)
+            .Skip((pagination.PageNumber - 1) * pagination.PageSize)
+            .Take(pagination.PageSize)
             .ToListAsync(); 
         
         var response = authors
             .Select(mapper.ToAuthorResponse)
             .ToList();
+
+        Response.Headers.Append("X-Total-Count", totalCount.ToString());
+        Response.Headers.Append("X-Total-Pages", totalPages.ToString());
         
         return Ok(response);
     }

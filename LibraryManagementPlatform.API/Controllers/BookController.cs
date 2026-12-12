@@ -1,4 +1,5 @@
 using FluentValidation;
+using LibraryManagementPlatform.API.DTOs.RequestParameters;
 using LibraryManagementPlatform.API.DTOs.Requests;
 using LibraryManagementPlatform.API.DTOs.Responses;
 using LibraryManagementPlatform.API.Extensions;
@@ -19,21 +20,50 @@ public class BookController(LibraryDbContext context,
     [HttpGet]
     [ProducesResponseType(typeof(List<BookResponse>), 200)]
     public async Task<ActionResult<List<BookResponse>>> GetAll(
-        [FromQuery] int pageNumber = 1,
-        [FromQuery] int pageSize = 10)
+        [FromQuery] PaginationParameters pagination,
+        [FromQuery] BookFilteringParameters filtering)
     {
-        // Eager loading
-        var books = await context.Books.AsNoTracking()
+       
+        var query = context.Books
             .Include(book => book.Category)
-            .Include(book=> book.Authors)
+            .Include(book => book.Authors)
+            .AsQueryable();
+
+        if (filtering.Title is not null)
+        {
+            query = query.Where(
+                book => book.Title.Contains(filtering.Title));
+        }        
+        if (filtering.CategoryId is not null)
+        {
+            query = query.Where(
+                book => book.CategoryId == filtering.CategoryId);
+        }
+        if (filtering.AuthorId is not null)
+        {
+            query = query.Where(
+                book => book.Authors.Any( author=>
+                    author.Id ==  filtering.AuthorId));
+        }        
+       
+        var totalCount = await query.CountAsync();
+        
+        var totalPages = (int)Math.Ceiling((double)totalCount / pagination.PageSize);
+        
+        // Eager loading
+        var books = await query.AsNoTracking()
             .OrderBy(book => book.Id)
-            .Skip((pageNumber - 1) * pageSize)
-            .Take(pageSize)
+            .Skip((pagination.PageNumber - 1) * pagination.PageSize)
+            .Take(pagination.PageSize)
             .ToListAsync();
         
         var response = books
             .Select(mapper.ToResponse)
             .ToList();
+        
+        Response.Headers.Append("X-Total-Count", totalCount.ToString());
+        Response.Headers.Append("X-Total-Pages", totalPages.ToString());
+        
         return Ok(response);
     }
     
